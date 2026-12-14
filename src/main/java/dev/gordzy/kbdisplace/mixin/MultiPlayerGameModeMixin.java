@@ -12,12 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MultiPlayerGameModeMixin {
 	@Inject(method = "attack", at = @At("HEAD"))
-	private void kbdisplace$before(Player player, Entity target, CallbackInfo ci) {
-		KbTracker.beforeAttack(player, target);
-	}
-
-	@Inject(method = "attack", at = @At("TAIL"))
-	private void kbdisplace$after(Player player, Entity target, CallbackInfo ci) {
-		KbTracker.afterAttack(player);
+	private void kbdisplace$onAttack(Player player, Entity target, CallbackInfo ci) {
+		KbTracker.onAttack(player, target);
 	}
 }

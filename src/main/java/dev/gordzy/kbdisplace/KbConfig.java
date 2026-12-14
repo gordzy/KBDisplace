@@ -27,23 +27,10 @@ public final class KbConfig {
 
 	// --- general ---
 	public boolean enabled = true;
-	/** Readout only: only count hits that carry bonus knockback (sprint hit or Knockback enchant). The spoof ignores this. */
+	/** Readout only: only count hits that carry bonus knockback (sprint hit or Knockback enchant). */
 	public boolean onlyBonusHits = true;
 	/** A hit only counts as a displacement above this many degrees. 0 = everything counts. */
 	public int minAngle = 35;
-
-	// --- spoof ---
-	/** The spoof itself. Toggled with the keybind (X by default). */
-	public boolean spoofOn = false;
-	/** Signed angle in degrees. Negative = left (red), positive = right (blue), 0 = straight. */
-	public int spoofAngle = 0;
-	/** Degrees per scroll notch. */
-	public int scrollStep = 15;
-	/**
-	 * Off: scrolling past 180 carries on round to the other side (180 -> -165 with a 15 degree step).
-	 * On: the angle stops at 180 each way.
-	 */
-	public boolean lock180 = false;
 
 	// --- angle display (the "last hit" readout) ---
 	public boolean showDisplay = true;
@@ -89,8 +76,6 @@ public final class KbConfig {
 	}
 
 	public void clamp() {
-		spoofAngle = Math.max(-180, Math.min(180, spoofAngle));
-		scrollStep = Math.max(1, Math.min(180, scrollStep));
 		minAngle = Math.max(0, Math.min(180, minAngle));
 		hideAfter = Math.max(0, Math.min(30, hideAfter));
 		dispScale = Math.max(0.25f, Math.min(6f, dispScale));

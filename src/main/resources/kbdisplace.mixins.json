@@ -4,7 +4,6 @@
   "package": "dev.gordzy.kbdisplace.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "MouseHandlerMixin",
     "MultiPlayerGameModeMixin"
   ],
   "injectors": {

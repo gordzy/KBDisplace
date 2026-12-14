@@ -4,25 +4,16 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** /kbd opens this. Two tabs: Spoof and Readout. Everything saves when you close it. */
+/** /kbd opens this. Everything saves when you close it. */
 public class SettingsScreen extends Screen {
-	private enum Tab { SPOOF("Spoof"), READOUT("Readout");
-		final String label;
-		Tab(String l) { label = l; }
-	}
-
 	private static final int W = 150, H = 20, GAP = 22;
-	private static Tab tab = Tab.SPOOF;
 	private int colA, colB, top;
-	private boolean listening = false;
 	private final List<int[]> swatches = new ArrayList<>(); // x, y, rgb
 
 	public SettingsScreen() {
@@ -36,17 +27,8 @@ public class SettingsScreen extends Screen {
 		top = Math.max(4, (height - 220) / 2);
 		swatches.clear();
 
-		int tx = colA;
-		for (Tab t : Tab.values()) {
-			Button b = Button.builder(Component.literal(t.label), x -> { tab = t; listening = false; rebuildWidgets(); })
-				.bounds(tx, top, W, H).build();
-			b.active = t != tab;
-			addRenderableWidget(b);
-			tx += W + 6;
-		}
-
-		int y = top + GAP + 6;
-		y = tab == Tab.SPOOF ? spoof(y) : readout(y);
+		int y = top;
+		y = readout(y);
 
 		KbConfig c = KbConfig.get();
 		int by = Math.max(height - 26, y + 10);
@@ -58,29 +40,6 @@ public class SettingsScreen extends Screen {
 	}
 
 	// ---------------------------------------------------------------- tabs
-
-	private int spoof(int y) {
-		KbConfig c = KbConfig.get();
-		toggle(colA, y, "Spoof", c.spoofOn, v -> c.spoofOn = v,
-			"Sends a fake rotation just before each hit so the knockback bonus goes where you set. You still look straight.");
-		addRenderableWidget(Button.builder(Component.literal(listening ? "Press a key..." : "Toggle key: " + KbMod.keyName()), b -> {
-			listening = true;
-			rebuildWidgets();
-		}).tooltip(Tooltip.create(Component.literal("Click, then press the key you want. Esc cancels."))).bounds(colB, y, W, H).build());
-		y += GAP;
-
-		addRenderableWidget(new ValueSlider(colA, y, W * 2 + 6, H, "Angle", -180, 180, c.spoofAngle, 1,
-			v -> KbTracker.describeAngle((int) Math.round(v)), v -> c.spoofAngle = (int) Math.round(v)))
-			.setTooltip(Tooltip.create(Component.literal("While the spoof is on, scroll up = right and scroll down = left.")));
-		y += GAP;
-
-		addRenderableWidget(new ValueSlider(colA, y, W, H, "Scroll step", 1, 180, c.scrollStep, 1,
-			v -> (int) Math.round(v) + "°", v -> c.scrollStep = (int) Math.round(v)))
-			.setTooltip(Tooltip.create(Component.literal("Degrees per scroll notch, up to 180.")));
-		toggle(colB, y, "180 Lock", c.lock180, v -> c.lock180 = v,
-			"On: scrolling stops at 180° each way. Off: scrolling past 180° carries on round to the other side.");
-		return y + GAP;
-	}
 
 	private int readout(int y) {
 		KbConfig c = KbConfig.get();
@@ -105,7 +64,7 @@ public class SettingsScreen extends Screen {
 		y += GAP;
 		colour(colA, y, "Straight colour", c.neutralColor, 0xFFFFFF, s -> c.neutralColor = s);
 		toggle(colB, y, "Bonus hits only", c.onlyBonusHits, v -> c.onlyBonusHits = v,
-			"Only count hits that carry bonus knockback (sprint hit or Knockback enchant). The spoof isn't affected.");
+			"Only count hits that carry bonus knockback (sprint hit or Knockback enchant).");
 		y += GAP;
 
 		toggle(colA, y, "Label", c.showLabel, v -> c.showLabel = v, "Shows \"Angle:\" in front.");
@@ -145,17 +104,6 @@ public class SettingsScreen extends Screen {
 
 	private static Component onOff(String name, boolean on) {
 		return Component.literal(name + ": " + (on ? "ON" : "OFF"));
-	}
-
-	@Override
-	public boolean keyPressed(KeyEvent event) {
-		if (listening) {
-			listening = false;
-			if (event.key() != GLFW.GLFW_KEY_ESCAPE) KbMod.rebind(event.key());
-			rebuildWidgets();
-			return true;
-		}
-		return super.keyPressed(event);
 	}
 
 	@Override

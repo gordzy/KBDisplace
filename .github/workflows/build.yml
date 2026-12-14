@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [legit]
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,7 @@ jobs:
           cp build/libs/*.jar /tmp/dist/
           rm -f /tmp/dist/*-sources.jar
           cd /tmp/dist
-          git init -q -b dist
+          git init -q -b dist-legit
           git add .
           git -c user.name=github-actions -c user.email=actions@users.noreply.github.com commit -qm "jar for ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dist
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dist-legit

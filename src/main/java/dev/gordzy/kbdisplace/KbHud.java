@@ -11,6 +11,9 @@ public final class KbHud {
 	private static final int PAD = 3;
 	private static final int GAP = 4;
 
+	/** The angle the arrow is drawn at; eases toward the real one so it turns smoothly. */
+	private static float shownAngle = 0f;
+
 	private KbHud() {}
 
 	public static void init() {
@@ -25,6 +28,9 @@ public final class KbHud {
 		float last = KbTracker.lastSigned();
 		if (cfg.showDisplay && !Float.isNaN(last) && !KbTracker.expired(cfg.hideAfter)) {
 			drawReadout(g, mc.font, last);
+		}
+		if (cfg.showIcon && (cfg.spoofOn || cfg.iconWhenOff)) {
+			drawArrow(g, mc.font, cfg.spoofAngle, delta.getRealtimeDeltaTicks(), cfg.spoofOn);
 		}
 	}
 
@@ -59,6 +65,30 @@ public final class KbHud {
 			if (signed < 0) g.drawString(font, "←", left - GAP - arrowW, 0, colour, cfg.shadow);
 			else g.drawString(font, "→", left + w + GAP, 0, colour, cfg.shadow);
 		}
+		pose.popMatrix();
+	}
+
+	/** Eases the drawn angle toward the target. ticks = time since last frame in ticks. */
+	private static float ease(float target, float ticks) {
+		shownAngle += (target - shownAngle) * (1f - (float) Math.exp(-ticks * 0.9f));
+		if (Math.abs(target - shownAngle) < 0.05f) shownAngle = target;
+		return shownAngle;
+	}
+
+	/** The spoof arrow: stays in place and turns to point the way your hits will send them. Red = left, blue = right. */
+	public static void drawArrow(GuiGraphics g, Font font, int angle, float ticks, boolean on) {
+		KbConfig cfg = KbConfig.get();
+		float shown = ease(angle, ticks);
+		int colour = on ? cfg.colourFor(shown) : 0xFF888888;
+		float scale = 2.5f * cfg.iconScale;
+		String arrow = "\u2191";
+
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(cfg.iconX * g.guiWidth(), cfg.iconY * g.guiHeight());
+		pose.scale(scale, scale);
+		pose.rotate((float) Math.toRadians(shown)); // up = straight, clockwise = right
+		g.drawString(font, arrow, -font.width(arrow) / 2, -font.lineHeight / 2, colour, cfg.shadow);
 		pose.popMatrix();
 	}
 }

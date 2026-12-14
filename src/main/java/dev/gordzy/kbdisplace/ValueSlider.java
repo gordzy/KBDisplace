@@ -38,7 +38,7 @@ public class ValueSlider extends AbstractSliderButton {
 	@Override
 	protected void updateMessage() {
 		if (label == null) return; // super constructor calls this before our fields exist
-		setMessage(Component.literal(label + ": " + text.apply(actual())));
+		setMessage(Component.literal(label.isEmpty() ? text.apply(actual()) : label + ": " + text.apply(actual())));
 	}
 
 	@Override

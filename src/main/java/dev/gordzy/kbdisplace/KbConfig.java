@@ -62,6 +62,29 @@ public final class KbConfig {
 	/** Seconds before the readout disappears. 0 = keep showing the last hit. */
 	public int hideAfter = 0;
 
+	// --- spoof arrow (turns to point the way your spoofed hits go; sits between hotbar and crosshair by default) ---
+	public boolean showIcon = true;
+	public boolean iconWhenOff = false;
+	public float iconX = 0.5f;
+	public float iconY = 0.78f;
+	public float iconScale = 1.0f;
+
+	// --- KB binds: press an input, attack with a preset angle ---
+	public static final int TYPE_KEY = 0, TYPE_MOUSE = 1, TYPE_SCROLL_UP = 2, TYPE_SCROLL_DOWN = 3;
+	public static final int MAX_BINDS = 6;
+
+	public static class Bind {
+		public int type = TYPE_SCROLL_DOWN;
+		/** GLFW key code or mouse button (unused for scroll). */
+		public int code = 0;
+		/** Optional second key that must be held (GLFW key code), -1 = none. */
+		public int mod = -1;
+		/** Signed degrees: negative = left, positive = right. */
+		public int angle = -90;
+	}
+
+	public java.util.List<Bind> binds = new java.util.ArrayList<>();
+
 	public static KbConfig get() {
 		return instance;
 	}
@@ -76,6 +99,7 @@ public final class KbConfig {
 			System.err.println("[kbdisplace] could not read config, using defaults: " + e);
 		}
 		if (instance.format == null) instance.format = Format.ARROWS;
+		if (instance.binds == null) instance.binds = new java.util.ArrayList<>();
 		save();
 	}
 
@@ -94,6 +118,10 @@ public final class KbConfig {
 		minAngle = Math.max(0, Math.min(180, minAngle));
 		hideAfter = Math.max(0, Math.min(30, hideAfter));
 		dispScale = Math.max(0.25f, Math.min(6f, dispScale));
+		iconScale = Math.max(0.25f, Math.min(6f, iconScale));
+		iconX = Math.max(0f, Math.min(1f, iconX));
+		iconY = Math.max(0f, Math.min(1f, iconY));
+		for (Bind b : binds) b.angle = Math.max(-180, Math.min(180, b.angle));
 		dispX = Math.max(0f, Math.min(1f, dispX));
 		dispY = Math.max(0f, Math.min(1f, dispY));
 	}

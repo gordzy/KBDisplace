@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 
+import org.lwjgl.glfw.GLFW;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -29,12 +30,16 @@ public final class KbTracker {
 	private static long lastTimeMs = 0L;
 	private static boolean spoofedThisHit = false;
 	private static Supplier<Screen> pendingScreen = null;
+	/** Set while a KB bind is making its attack: the angle to send. */
+	private static Integer oneShotAngle = null;
+	private static boolean[] wasDown = new boolean[0];
 
 	private KbTracker() {}
 
 	public static void init() {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (client.player != null) sentYaw = client.player.getYRot();
+			pollBinds(client);
 			if (pendingScreen != null && client.screen == null) {
 				client.setScreen(pendingScreen.get());
 				pendingScreen = null;
@@ -89,10 +94,12 @@ public final class KbTracker {
 		float targetYaw = Mth.wrapDegrees((float) (Mth.atan2(dz, dx) * 57.29577951308232) - 90f);
 
 		float signed;
-		if (cfg.spoofOn) { // spoofs every hit, bonus or not
-			send(targetYaw + cfg.spoofAngle, p);
+		Integer forced = oneShotAngle != null ? oneShotAngle : attackBindAngle();
+		if (forced != null || cfg.spoofOn) { // spoofs every hit, bonus or not
+			int angle = forced != null ? forced : cfg.spoofAngle;
+			send(targetYaw + angle, p);
 			spoofedThisHit = true;
-			signed = cfg.spoofAngle;
+			signed = angle;
 		} else {
 			signed = Mth.wrapDegrees(sentYaw - targetYaw);
 		}
@@ -118,9 +125,14 @@ public final class KbTracker {
 	/** Scroll handling. Returns true if the scroll was used (so the hotbar must not change). */
 	public static boolean onScroll(double amount) {
 		KbConfig cfg = KbConfig.get();
-		if (!cfg.enabled || !cfg.spoofOn || amount == 0) return false;
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.screen != null || mc.player == null) return false;
+		if (!cfg.enabled || amount == 0 || mc.screen != null || mc.player == null) return false;
+		KbConfig.Bind bind = find(amount > 0 ? KbConfig.TYPE_SCROLL_UP : KbConfig.TYPE_SCROLL_DOWN, 0);
+		if (bind != null) {
+			attackWith(bind.angle);
+			return true;
+		}
+		if (!cfg.spoofOn) return false;
 		int next = cfg.spoofAngle + (amount > 0 ? 1 : -1) * cfg.scrollStep; // up = right, down = left
 		if (cfg.lock180) {
 			next = Math.max(-180, Math.min(180, next));
@@ -131,6 +143,68 @@ public final class KbTracker {
 		cfg.spoofAngle = next;
 		KbConfig.save();
 		return true;
+	}
+
+	// ---------------------------------------------------------------- KB binds
+
+	private static boolean down(int key) {
+		long w = Minecraft.getInstance().getWindow().handle();
+		return GLFW.glfwGetKey(w, key) == GLFW.GLFW_PRESS;
+	}
+
+	private static boolean mouseDown(int button) {
+		long w = Minecraft.getInstance().getWindow().handle();
+		return GLFW.glfwGetMouseButton(w, button) == GLFW.GLFW_PRESS;
+	}
+
+	/** The bind for this trigger whose modifier is held. A bind with a modifier beats one without. */
+	private static KbConfig.Bind find(int type, int code) {
+		KbConfig.Bind best = null;
+		for (KbConfig.Bind b : KbConfig.get().binds) {
+			if (b.type != type) continue;
+			if ((type == KbConfig.TYPE_KEY || type == KbConfig.TYPE_MOUSE) && b.code != code) continue;
+			if (b.mod != -1 && !down(b.mod)) continue;
+			if (best == null || (b.mod != -1 && best.mod == -1)) best = b;
+		}
+		return best;
+	}
+
+	/** Left-click binds ride on your normal attack: with the modifier held, that attack uses the bind's angle. */
+	private static Integer attackBindAngle() {
+		KbConfig.Bind b = find(KbConfig.TYPE_MOUSE, 0);
+		return b == null ? null : b.angle;
+	}
+
+	/** Attacks whatever you're looking at, sending the given angle with the hit. */
+	private static void attackWith(int angle) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.gameMode == null || mc.screen != null) return;
+		if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) {
+			oneShotAngle = angle;
+			try {
+				mc.gameMode.attack(mc.player, hit.getEntity());
+			} finally {
+				oneShotAngle = null;
+			}
+			mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+		}
+	}
+
+	/** Key and mouse-button binds, checked every tick. (Scroll binds are handled in onScroll; left click rides on attacks.) */
+	private static void pollBinds(Minecraft mc) {
+		KbConfig cfg = KbConfig.get();
+		var binds = cfg.binds;
+		if (wasDown.length != binds.size()) wasDown = new boolean[binds.size()];
+		for (int i = 0; i < binds.size(); i++) {
+			KbConfig.Bind b = binds.get(i);
+			boolean now;
+			if (b.type == KbConfig.TYPE_KEY) now = down(b.code);
+			else if (b.type == KbConfig.TYPE_MOUSE && b.code != 0) now = mouseDown(b.code);
+			else continue;
+			boolean modOk = b.mod == -1 || down(b.mod);
+			if (now && !wasDown[i] && modOk && cfg.enabled && mc.screen == null && mc.player != null) attackWith(b.angle);
+			wasDown[i] = now;
+		}
 	}
 
 	public static String describeAngle(int a) {

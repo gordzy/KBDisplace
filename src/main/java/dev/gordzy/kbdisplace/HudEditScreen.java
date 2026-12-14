@@ -38,13 +38,13 @@ public class HudEditScreen extends Screen {
 		KbConfig c = KbConfig.get();
 		float sample = Float.isNaN(KbTracker.lastSigned()) ? -90f : KbTracker.lastSigned();
 		KbHud.drawReadout(g, font, sample);
-		KbHud.drawIcon(g, font, c.spoofAngle == 0 ? 45 : c.spoofAngle, true);
+		KbHud.drawArrow(g, font, c.spoofAngle == 0 ? 45 : c.spoofAngle, minecraft.getDeltaTracker().getRealtimeDeltaTicks(), true);
 		// underline whichever one is selected
 		float x = (editingIcon ? c.iconX : c.dispX) * width, y = (editingIcon ? c.iconY : c.dispY) * height;
 		g.fill((int) x - 30, (int) y + 14, (int) x + 30, (int) y + 15, 0xFFFFFFFF);
-		g.drawCenteredString(font, Component.literal("Drag the readout or the icon. Scroll to resize the selected one."),
+		g.drawCenteredString(font, Component.literal("Drag the number or the arrow. Scroll to resize the selected one."),
 			width / 2, 20, 0xFFFFFFFF);
-		g.drawCenteredString(font, Component.literal(editingIcon ? "Selected: spoof icon" : "Selected: angle readout"),
+		g.drawCenteredString(font, Component.literal(editingIcon ? "Selected: spoof arrow" : "Selected: angle number"),
 			width / 2, 32, 0xFFAAAAAA);
 	}
 

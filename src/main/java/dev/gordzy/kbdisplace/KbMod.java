@@ -31,10 +31,6 @@ public class KbMod implements ClientModInitializer {
 				KbConfig c = KbConfig.get();
 				c.spoofOn = !c.spoofOn;
 				KbConfig.save();
-				if (client.player != null) {
-					client.player.displayClientMessage(Component.literal("Spoof " + (c.spoofOn
-						? "ON (" + KbTracker.describeAngle(c.spoofAngle) + ")" : "OFF")), true);
-				}
 			}
 		});
 
@@ -72,6 +68,17 @@ public class KbMod implements ClientModInitializer {
 					KbTracker.clear();
 					return Command.SINGLE_SUCCESS;
 				}))));
+	}
+
+	public static String keyName() {
+		return spoofKey.getTranslatedKeyMessage().getString();
+	}
+
+	/** Rebinds the toggle key (same binding as in Options > Controls). */
+	public static void rebind(int glfwKey) {
+		spoofKey.setKey(InputConstants.Type.KEYSYM.getOrCreate(glfwKey));
+		KeyMapping.resetMapping();
+		Minecraft.getInstance().options.save();
 	}
 
 	private static int setSpoof(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource src, boolean on) {

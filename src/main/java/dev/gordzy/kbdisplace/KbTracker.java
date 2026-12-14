@@ -83,20 +83,26 @@ public final class KbTracker {
 		KbConfig cfg = KbConfig.get();
 		if (!cfg.enabled || !(target instanceof LivingEntity)) return;
 		if (p != Minecraft.getInstance().player) return;
-		if (cfg.onlyBonusHits && !hasBonus(p)) return;
 
 		double dx = target.getX() - p.getX();
 		double dz = target.getZ() - p.getZ();
 		float targetYaw = Mth.wrapDegrees((float) (Mth.atan2(dz, dx) * 57.29577951308232) - 90f);
 
-		if (cfg.spoofOn) {
+		float signed;
+		if (cfg.spoofOn) { // spoofs every hit, bonus or not
 			send(targetYaw + cfg.spoofAngle, p);
 			spoofedThisHit = true;
-			lastSigned = cfg.spoofAngle;
+			signed = cfg.spoofAngle;
 		} else {
-			lastSigned = Mth.wrapDegrees(sentYaw - targetYaw);
+			signed = Mth.wrapDegrees(sentYaw - targetYaw);
 		}
-		lastTimeMs = System.currentTimeMillis();
+
+		// The readout only counts hits above the threshold (and bonus hits, if that's on).
+		boolean bigEnough = cfg.minAngle == 0 || Math.abs(signed) > cfg.minAngle;
+		if (bigEnough && (!cfg.onlyBonusHits || hasBonus(p))) {
+			lastSigned = signed;
+			lastTimeMs = System.currentTimeMillis();
+		}
 	}
 
 	/** Called right after the attack packet is sent: puts the real rotation back on the server. */

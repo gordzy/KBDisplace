@@ -27,8 +27,10 @@ public final class KbConfig {
 
 	// --- general ---
 	public boolean enabled = true;
-	/** Only count / spoof hits that actually carry bonus knockback (sprint hit or Knockback enchant). */
+	/** Readout only: only count hits that carry bonus knockback (sprint hit or Knockback enchant). The spoof ignores this. */
 	public boolean onlyBonusHits = true;
+	/** A hit only counts as a displacement above this many degrees. 0 = everything counts. */
+	public int minAngle = 35;
 
 	// --- spoof ---
 	/** The spoof itself. Toggled with the keybind (X by default). */
@@ -58,7 +60,7 @@ public final class KbConfig {
 	/** Seconds before the readout disappears. 0 = keep showing the last hit. */
 	public int hideAfter = 0;
 
-	// --- spoof icon (sits between hotbar and crosshair by default) ---
+	// --- spoof arrow (rotates with the angle; sits between hotbar and crosshair by default) ---
 	public boolean showIcon = true;
 	public boolean iconWhenOff = false;
 	public float iconX = 0.5f;
@@ -93,7 +95,8 @@ public final class KbConfig {
 
 	public void clamp() {
 		spoofAngle = Math.max(-180, Math.min(180, spoofAngle));
-		scrollStep = Math.max(1, Math.min(90, scrollStep));
+		scrollStep = Math.max(1, Math.min(180, scrollStep));
+		minAngle = Math.max(0, Math.min(180, minAngle));
 		decimals = Math.max(0, Math.min(1, decimals));
 		hideAfter = Math.max(0, Math.min(30, hideAfter));
 		dispScale = Math.max(0.25f, Math.min(6f, dispScale));

@@ -30,6 +30,11 @@ public class ValueSlider extends AbstractSliderButton {
 		return Math.max(min, Math.min(max, Math.round(raw / step) * step));
 	}
 
+	public void setActual(double v) {
+		this.value = Math.max(0.0, Math.min(1.0, (v - min) / (max - min)));
+		updateMessage();
+	}
+
 	@Override
 	protected void updateMessage() {
 		if (label == null) return; // super constructor calls this before our fields exist

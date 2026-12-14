@@ -9,6 +9,9 @@ import net.minecraft.resources.Identifier;
 
 public final class KbHud {
 	private static final int PAD = 3;
+	private static final int GAP = 4;
+	/** The angle the arrow is currently drawn at; eases toward the real one so it turns smoothly. */
+	private static float shownAngle = 0f;
 
 	private KbHud() {}
 
@@ -26,7 +29,7 @@ public final class KbHud {
 			drawReadout(g, mc.font, last);
 		}
 		if (cfg.showIcon && (cfg.spoofOn || cfg.iconWhenOff)) {
-			drawIcon(g, mc.font, cfg.spoofAngle, cfg.spoofOn);
+			drawArrow(g, mc.font, cfg.spoofAngle, delta.getRealtimeDeltaTicks(), cfg.spoofOn);
 		}
 	}
 
@@ -34,50 +37,62 @@ public final class KbHud {
 		return decimals == 0 ? Integer.toString(Math.round(v)) : String.format("%.1f", v);
 	}
 
-	/** Text for a signed angle (negative = left, positive = right) in the chosen format. */
+	/** The number text for a signed angle (negative = left, positive = right). The arrow is drawn separately. */
 	public static String format(KbConfig cfg, float signed) {
 		float mag = Math.abs(signed);
-		switch (cfg.format) {
-			case UNDER_OVER:
-				return num(signed < 0 || mag == 0 ? mag : 360f - mag, cfg.decimals) + "°";
-			case PLAIN:
-				return num(mag, cfg.decimals) + "°";
-			default:
-				if (Math.round(mag * 10) == 0) return num(0, cfg.decimals) + "°";
-				return num(mag, cfg.decimals) + "° " + (signed < 0 ? "←" : "→");
+		if (cfg.format == KbConfig.Format.UNDER_OVER) {
+			return num(signed < 0 || mag == 0 ? mag : 360f - mag, cfg.decimals) + "°";
 		}
+		return num(mag, cfg.decimals) + "°";
 	}
 
-	/** Draws the last-hit readout centred on its position. */
+	/** Draws the last-hit readout. The number never moves; the side arrow sits left or right of it. */
 	public static void drawReadout(GuiGraphics g, Font font, float signed) {
 		KbConfig cfg = KbConfig.get();
 		String text = (cfg.showLabel ? cfg.label : "") + format(cfg, signed);
-		box(g, font, text, cfg.dispX, cfg.dispY, cfg.dispScale, cfg.colourFor(signed), cfg.background);
-	}
-
-	/** Draws the spoof icon: an arrow and the angle. Red = left, blue = right. */
-	public static void drawIcon(GuiGraphics g, Font font, int angle, boolean on) {
-		KbConfig cfg = KbConfig.get();
-		String arrow = angle == 0 ? "↑" : angle < 0 ? "←" : "→";
-		int colour = on ? cfg.colourFor(angle) : 0xFF888888;
-		box(g, font, arrow + " " + Math.abs(angle) + "°", cfg.iconX, cfg.iconY, cfg.iconScale, colour, true);
-	}
-
-	private static void box(GuiGraphics g, Font font, String text, float x, float y, float scale, int colour, boolean bg) {
-		KbConfig cfg = KbConfig.get();
+		boolean arrows = cfg.format == KbConfig.Format.ARROWS && Math.round(Math.abs(signed) * 10) != 0;
 		int w = font.width(text), h = font.lineHeight;
+		int arrowW = font.width("←");
+		int colour = cfg.colourFor(signed);
+
 		var pose = g.pose();
 		pose.pushMatrix();
-		pose.translate(x * g.guiWidth(), y * g.guiHeight());
-		pose.scale(scale, scale);
+		pose.translate(cfg.dispX * g.guiWidth(), cfg.dispY * g.guiHeight());
+		pose.scale(cfg.dispScale, cfg.dispScale);
 		int left = -(w / 2);
-		if (bg) g.fill(left - PAD, -PAD, left + w + PAD, h + PAD, 0x80000000);
+		if (cfg.background) {
+			int reach = cfg.format == KbConfig.Format.ARROWS ? GAP + arrowW : 0; // same box either side, so it doesn't jump
+			g.fill(left - reach - PAD, -PAD, left + w + reach + PAD, h + PAD, 0x80000000);
+		}
 		g.drawString(font, text, left, 0, colour, cfg.shadow);
+		if (arrows) {
+			if (signed < 0) g.drawString(font, "←", left - GAP - arrowW, 0, colour, cfg.shadow);
+			else g.drawString(font, "→", left + w + GAP, 0, colour, cfg.shadow);
+		}
 		pose.popMatrix();
 	}
 
-	/** Approximate hit box in GUI pixels, for the editor to tell which element you grabbed. */
-	public static float[] centre(GuiGraphics g, float x, float y) {
-		return new float[] {x * g.guiWidth(), y * g.guiHeight()};
+	/** Eases the drawn angle toward the target. ticks = time since last frame in ticks. */
+	public static float ease(float target, float ticks) {
+		shownAngle += (target - shownAngle) * (1f - (float) Math.exp(-ticks * 0.9f));
+		if (Math.abs(target - shownAngle) < 0.05f) shownAngle = target;
+		return shownAngle;
+	}
+
+	/** The spoof arrow: stays in place and turns to point the way your hits will send them. Red = left, blue = right. */
+	public static void drawArrow(GuiGraphics g, Font font, int angle, float ticks, boolean on) {
+		KbConfig cfg = KbConfig.get();
+		float shown = ease(angle, ticks);
+		int colour = on ? cfg.colourFor(shown) : 0xFF888888;
+		float scale = 2.5f * cfg.iconScale;
+		String arrow = "↑";
+
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(cfg.iconX * g.guiWidth(), cfg.iconY * g.guiHeight());
+		pose.scale(scale, scale);
+		pose.rotate((float) Math.toRadians(shown)); // up = straight, clockwise = right
+		g.drawString(font, arrow, -font.width(arrow) / 2, -font.lineHeight / 2, colour, cfg.shadow);
+		pose.popMatrix();
 	}
 }

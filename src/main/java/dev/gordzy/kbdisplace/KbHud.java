@@ -24,12 +24,63 @@ public final class KbHud {
 		KbConfig cfg = KbConfig.get();
 		if (!cfg.enabled || mc.options.hideGui || mc.screen instanceof HudEditScreen) return;
 
+		if (cfg.barsOn) drawBars(g, mc, delta);
+
 		float last = KbTracker.lastSigned();
 		if (cfg.showDisplay && !Float.isNaN(last) && !KbTracker.expired(cfg.hideAfter)) {
 			drawReadout(g, mc.font, last);
 		}
 		if (cfg.showIcon && (cfg.spoofOn || cfg.iconWhenOff)) {
 			drawArrow(g, mc.font, cfg.spoofAngle, delta.getRealtimeDeltaTicks(), cfg.spoofOn);
+		}
+	}
+
+	/**
+	 * Training bars. Each bar is fixed in the world at some angle either side of your nearest opponent, so it slides
+	 * across the screen as you turn and is in the middle when you're looking that many degrees away from them.
+	 */
+	private static void drawBars(GuiGraphics g, Minecraft mc, DeltaTracker delta) {
+		KbConfig cfg = KbConfig.get();
+		if (mc.player == null || mc.level == null) return;
+		if (cfg.leftBarCount == 0 && cfg.rightBarCount == 0) return;
+
+		float pt = delta.getGameTimeDeltaPartialTick(false);
+		double px = net.minecraft.util.Mth.lerp(pt, mc.player.xo, mc.player.getX());
+		double pz = net.minecraft.util.Mth.lerp(pt, mc.player.zo, mc.player.getZ());
+		double best = (double) cfg.barRange * cfg.barRange;
+		double bx = 0, bz = 0;
+		boolean found = false;
+		for (var other : mc.level.players()) {
+			if (other == mc.player || other.isSpectator()) continue;
+			double ox = net.minecraft.util.Mth.lerp(pt, other.xo, other.getX());
+			double oz = net.minecraft.util.Mth.lerp(pt, other.zo, other.getZ());
+			double d = (ox - px) * (ox - px) + (oz - pz) * (oz - pz);
+			if (d < best) { best = d; bx = ox - px; bz = oz - pz; found = true; }
+		}
+		if (!found) return;
+
+		float targetYaw = (float) (Math.atan2(bz, bx) * 57.29577951308232) - 90f;
+		float offset = net.minecraft.util.Mth.wrapDegrees(mc.player.getViewYRot(pt) - targetYaw); // + = looking right of them
+
+		int W = g.guiWidth(), H = g.guiHeight();
+		double fovRad = Math.toRadians(mc.options.fov().get());
+		double f = (H / 2.0) / Math.tan(fovRad / 2.0); // GUI pixels per unit of tan(angle)
+		int half = Math.max(1, cfg.barWidth) / 2;
+		int bh = H * cfg.barHeight / 100;
+		int y0 = (H - bh) / 2;
+
+		for (int side = 0; side < 2; side++) {
+			int count = side == 0 ? cfg.leftBarCount : cfg.rightBarCount;
+			for (int i = 0; i < count; i++) {
+				int angle = side == 0 ? cfg.leftBarAngle[i] : cfg.rightBarAngle[i];
+				String col = side == 0 ? cfg.leftBarColor[i] : cfg.rightBarColor[i];
+				float signedAngle = side == 0 ? -angle : angle;
+				float d = net.minecraft.util.Mth.wrapDegrees(signedAngle - offset); // + = bar is to the right of where you look
+				if (Math.abs(d) >= 88f) continue;
+				int x = Math.round((float) (W / 2.0 + Math.tan(Math.toRadians(d)) * f));
+				if (x < -half || x > W + half) continue;
+				g.fill(x - half, y0, x - half + Math.max(1, cfg.barWidth), y0 + bh, KbConfig.parseArgb(col, 0xA0FFFFFF));
+			}
 		}
 	}
 

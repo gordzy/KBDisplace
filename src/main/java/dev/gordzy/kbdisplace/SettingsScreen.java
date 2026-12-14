@@ -12,9 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** /kbd opens this. Three tabs: Spoof, Readout, Arrow. Everything saves when you close it. */
+/** /kbd opens this. Four tabs: Spoof, Readout, Arrow, Bars. Everything saves when you close it. */
 public class SettingsScreen extends Screen {
-	private enum Tab { SPOOF("Spoof"), READOUT("Readout"), ARROW("Arrow");
+	private enum Tab { SPOOF("Spoof"), READOUT("Readout"), ARROW("Arrow"), BARS("Bars");
 		final String label;
 		Tab(String l) { label = l; }
 	}
@@ -39,10 +39,10 @@ public class SettingsScreen extends Screen {
 		int tx = width / 2 - 153;
 		for (Tab t : Tab.values()) {
 			Button b = Button.builder(Component.literal(t.label), x -> { tab = t; listening = false; rebuildWidgets(); })
-				.bounds(tx, top, 100, H).build();
+				.bounds(tx, top, 74, H).build();
 			b.active = t != tab;
 			addRenderableWidget(b);
-			tx += 103;
+			tx += 77;
 		}
 
 		int y = top + GAP + 6;
@@ -50,6 +50,7 @@ public class SettingsScreen extends Screen {
 			case SPOOF -> y = spoof(y);
 			case READOUT -> y = readout(y);
 			case ARROW -> y = arrow(y);
+			case BARS -> y = bars(y);
 		}
 		hintY = y + 2;
 
@@ -152,6 +153,51 @@ public class SettingsScreen extends Screen {
 		return y + GAP;
 	}
 
+	private int bars(int y) {
+		KbConfig c = KbConfig.get();
+		toggle(colA, y, "Training bars", c.barsOn, v -> c.barsOn = v,
+			"Bars fixed in the world around your nearest opponent. They slide as you turn, and sit in the middle of your screen when you're looking that many degrees away from them.");
+		addRenderableWidget(new ValueSlider(colB, y, W, H, "Thickness", 1, 12, c.barWidth, 1,
+			v -> (int) Math.round(v) + "px", v -> c.barWidth = (int) Math.round(v)));
+		y += GAP;
+		addRenderableWidget(new ValueSlider(colA, y, W, H, "Height", 5, 100, c.barHeight, 5,
+			v -> (int) Math.round(v) + "%", v -> c.barHeight = (int) Math.round(v)))
+			.setTooltip(Tooltip.create(Component.literal("How tall the bars are, as a share of the screen. Centred.")));
+		addRenderableWidget(new ValueSlider(colB, y, W, H, "Opponent range", 3, 120, c.barRange, 1,
+			v -> (int) Math.round(v) + " blocks", v -> c.barRange = (int) Math.round(v)))
+			.setTooltip(Tooltip.create(Component.literal("Bars follow the nearest player within this distance.")));
+		y += GAP;
+		addRenderableWidget(Button.builder(Component.literal("Left bars: " + c.leftBarCount), b -> {
+			c.leftBarCount = (c.leftBarCount + 1) % 4;
+			rebuildWidgets();
+		}).tooltip(Tooltip.create(Component.literal("Bars for looking left of your opponent. Click to change how many (0-3)."))).bounds(colA, y, W, H).build());
+		addRenderableWidget(Button.builder(Component.literal("Right bars: " + c.rightBarCount), b -> {
+			c.rightBarCount = (c.rightBarCount + 1) % 4;
+			rebuildWidgets();
+		}).tooltip(Tooltip.create(Component.literal("Bars for looking right of your opponent. Click to change how many (0-3)."))).bounds(colB, y, W, H).build());
+		y += GAP;
+		for (int i = 0; i < 3; i++) {
+			final int idx = i;
+			if (i < c.leftBarCount) barRow(colA, y, "Left " + (i + 1), c.leftBarAngle, c.leftBarColor, idx);
+			if (i < c.rightBarCount) barRow(colB, y, "Right " + (i + 1), c.rightBarAngle, c.rightBarColor, idx);
+			if (i < Math.max(c.leftBarCount, c.rightBarCount)) y += GAP;
+		}
+		return y;
+	}
+
+	/** An angle slider plus a swatch button that opens the colour picker (with opacity). */
+	private void barRow(int x, int y, String name, int[] angles, String[] colours, int i) {
+		addRenderableWidget(new ValueSlider(x, y, W - 26, H, name, 0, 180, angles[i], 1,
+			v -> (int) Math.round(v) + "\u00B0", v -> angles[i] = (int) Math.round(v)))
+			.setTooltip(Tooltip.create(Component.literal("The bar is in the middle of your screen when you look this many degrees away from your opponent.")));
+		int argb = KbConfig.parseArgb(colours[i], 0xA0FFFFFF);
+		swatches.add(new int[] {x + W - 22, y + 3, argb & 0xFFFFFF});
+		addRenderableWidget(Button.builder(Component.empty(), b -> minecraft.setScreen(
+			new ColourPickerScreen(this, name + " colour", argb, true, v -> colours[i] = String.format("#%08X", v))))
+			.tooltip(Tooltip.create(Component.literal("Colour and opacity")))
+			.bounds(x + W - 22, y, 22, H).build());
+	}
+
 	// ---------------------------------------------------------------- helpers
 
 	private void moveButton(int x, int y) {
@@ -200,6 +246,7 @@ public class SettingsScreen extends Screen {
 			case SPOOF -> "Scroll up = right (blue), down = left (red). Left 90 sends them 90° to their right.";
 			case READOUT -> "Click a colour to open the RGB picker.";
 			case ARROW -> "Drag the arrow with Move HUD. It sits between your hotbar and crosshair by default.";
+			case BARS -> "Turn away from your opponent and watch the bars slide. Pick colours and opacity with the swatches.";
 		};
 		g.drawCenteredString(font, hint, width / 2, hintY, 0xFFAAAAAA);
 	}

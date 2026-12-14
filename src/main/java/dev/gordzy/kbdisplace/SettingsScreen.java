@@ -16,8 +16,15 @@ public class SettingsScreen extends Screen {
 	private int colA, colB, top;
 	private final List<int[]> swatches = new ArrayList<>(); // x, y, rgb
 
+	private final Screen parent;
+
 	public SettingsScreen() {
-		super(Component.literal("KB Displace"));
+		this(null);
+	}
+
+	public SettingsScreen(Screen parent) {
+		super(Component.literal("Popper's KB Displace Indicator"));
+		this.parent = parent;
 	}
 
 	@Override
@@ -115,6 +122,6 @@ public class SettingsScreen extends Screen {
 	@Override
 	public void onClose() {
 		KbConfig.save();
-		super.onClose();
+		minecraft.setScreen(parent);
 	}
 }

@@ -9,11 +9,20 @@ base {
 	archivesName = project.archives_base_name
 }
 
+repositories {
+	maven {
+		name = 'Terraformers'
+		url = 'https://maven.terraformersmc.com/'
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings loom.officialMojangMappings()
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+	// Only to compile the Mod Menu entry point; Mod Menu is not required to run.
+	modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
 processResources {
@@ -31,4 +40,9 @@ java {
 	withSourcesJar()
 	sourceCompatibility = JavaVersion.VERSION_21
 	targetCompatibility = JavaVersion.VERSION_21
+}
+
+// Always output PoppersKBDisplaceIndicator.jar (no version in the file name)
+tasks.withType(org.gradle.jvm.tasks.Jar).configureEach {
+	if (name == 'remapJar') archiveFileName = "PoppersKBDisplaceIndicator.jar"
 }

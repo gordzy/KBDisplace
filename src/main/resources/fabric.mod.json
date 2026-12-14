@@ -2,15 +2,19 @@
   "schemaVersion": 1,
   "id": "kbdisplace",
   "version": "${version}",
-  "name": "KB Displace (Legit)",
+  "name": "Popper's KB Displace Indicator",
   "description": "Shows the angle of your knockback displacement on every hit. Display only: no spoofing, no binds. Client-side.",
-  "authors": ["gordzy"],
+  "authors": ["Popper"],
   "license": "All-Rights-Reserved",
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.gordzy.kbdisplace.KbMod"]
+    "client": ["dev.gordzy.kbdisplace.KbMod"],
+    "modmenu": ["dev.gordzy.kbdisplace.ModMenuIntegration"]
   },
   "mixins": ["kbdisplace.mixins.json"],
+  "suggests": {
+    "modmenu": "*"
+  },
   "depends": {
     "fabricloader": ">=0.18.1",
     "minecraft": "~1.21.11",

@@ -70,8 +70,10 @@ public final class KbHud {
 
 	/** Eases the drawn angle toward the target. ticks = time since last frame in ticks. */
 	private static float ease(float target, float ticks) {
-		shownAngle += (target - shownAngle) * (1f - (float) Math.exp(-ticks * 0.9f));
-		if (Math.abs(target - shownAngle) < 0.05f) shownAngle = target;
+		// shortest way round, so going past 180 carries on in the same direction instead of spinning back
+		float diff = net.minecraft.util.Mth.wrapDegrees(target - shownAngle);
+		shownAngle = net.minecraft.util.Mth.wrapDegrees(shownAngle + diff * (1f - (float) Math.exp(-ticks * 0.9f)));
+		if (Math.abs(diff) < 0.05f) shownAngle = target;
 		return shownAngle;
 	}
 
@@ -79,7 +81,7 @@ public final class KbHud {
 	public static void drawArrow(GuiGraphics g, Font font, int angle, float ticks, boolean on) {
 		KbConfig cfg = KbConfig.get();
 		float shown = ease(angle, ticks);
-		int colour = on ? cfg.colourFor(shown) : 0xFF888888;
+		int colour = on ? cfg.colourFor(angle) : 0xFF888888;
 		float scale = 2.5f * cfg.iconScale;
 		String arrow = "\u2191";
 

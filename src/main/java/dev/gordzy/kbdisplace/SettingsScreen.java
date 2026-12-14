@@ -6,6 +6,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -23,7 +24,9 @@ public class SettingsScreen extends Screen {
 	private static final int W = 150, H = 20, GAP = 22;
 	private static Tab tab = Tab.SPOOF;
 	private int colA, colB, top;
-	private boolean listening = false;
+	private boolean listening = false;          // waiting for the spoof toggle key
+	private KbConfig.Input listenTarget = null; // waiting for an input for this one
+	private boolean listenMod = false;          // ...as its modifier key
 	private final List<int[]> swatches = new ArrayList<>(); // x, y, rgb
 
 	public SettingsScreen() {
@@ -39,7 +42,7 @@ public class SettingsScreen extends Screen {
 
 		int tx = width / 2 - 153;
 		for (Tab t : Tab.values()) {
-			Button b = Button.builder(Component.literal(t.label), x -> { tab = t; listening = false; listenBind = -1; rebuildWidgets(); })
+			Button b = Button.builder(Component.literal(t.label), x -> { tab = t; listening = false; listenTarget = null; rebuildWidgets(); })
 				.bounds(tx, top, 74, H).build();
 			b.active = t != tab;
 			addRenderableWidget(b);
@@ -71,21 +74,40 @@ public class SettingsScreen extends Screen {
 			"Sends a fake rotation just before each hit so the knockback bonus goes where you set. You still look straight.");
 		addRenderableWidget(Button.builder(Component.literal(listening ? "Press a key..." : "Toggle key: " + KbMod.keyName()), b -> {
 			listening = true;
+			listenTarget = null;
 			rebuildWidgets();
 		}).tooltip(Tooltip.create(Component.literal("Click, then press the key you want. Esc cancels."))).bounds(colB, y, W, H).build());
 		y += GAP;
 
 		addRenderableWidget(new ValueSlider(colA, y, W * 2 + 6, H, "Angle", -180, 180, c.spoofAngle, 1,
-			v -> KbTracker.describeAngle((int) Math.round(v)), v -> c.spoofAngle = (int) Math.round(v)))
-			.setTooltip(Tooltip.create(Component.literal("While the spoof is on, scroll up = right and scroll down = left.")));
+			v -> KbTracker.describeAngle((int) Math.round(v)), v -> c.spoofAngle = (int) Math.round(v)));
 		y += GAP;
 
 		addRenderableWidget(new ValueSlider(colA, y, W, H, "Scroll step", 1, 180, c.scrollStep, 1,
 			v -> (int) Math.round(v) + "°", v -> c.scrollStep = (int) Math.round(v)))
-			.setTooltip(Tooltip.create(Component.literal("Degrees per scroll notch, up to 180.")));
+			.setTooltip(Tooltip.create(Component.literal("Degrees each turn moves the angle, up to 180.")));
 		toggle(colB, y, "180 Lock", c.lock180, v -> c.lock180 = v,
-			"On: scrolling stops at 180° each way. Off: scrolling past 180° carries on round to the other side.");
+			"On: the angle stops at 180° each way. Off: going past 180° carries on round to the other side.");
+		y += GAP;
+
+		inputRow(y, "Turn right", c.turnRight,
+			"What turns the angle right while the spoof is on. Click, then press a key, mouse button or scroll. If a bind uses the same scroll, give this a modifier such as Shift.");
+		y += GAP;
+		inputRow(y, "Turn left", c.turnLeft,
+			"What turns the angle left while the spoof is on. Click, then press a key, mouse button or scroll.");
 		return y + GAP;
+	}
+
+	/** An input button (left) and its modifier button (right). */
+	private void inputRow(int y, String name, KbConfig.Input in, String tip) {
+		boolean lt = listenTarget == in && !listenMod, lm = listenTarget == in && listenMod;
+		addRenderableWidget(Button.builder(Component.literal(lt ? "Press input..." : name + ": " + triggerName(in)), btn -> {
+			listenTarget = in; listenMod = false; listening = false; rebuildWidgets();
+		}).tooltip(Tooltip.create(Component.literal(tip))).bounds(colA, y, W, H).build());
+		addRenderableWidget(Button.builder(Component.literal(lm ? "Press key..." : in.mod == -1 ? "+ none" : "+ " + keyName(in.mod)), btn -> {
+			listenTarget = in; listenMod = true; listening = false; rebuildWidgets();
+		}).tooltip(Tooltip.create(Component.literal("Optional second key held together with it, like Shift. Click, then press a key. Backspace clears it.")))
+			.bounds(colB, y, W, H).build());
 	}
 
 	private int arrow(int y) {
@@ -102,26 +124,21 @@ public class SettingsScreen extends Screen {
 		return y + GAP;
 	}
 
-	// ---------------------------------------------------------------- KB binds
-
-	private int listenBind = -1;
-	private boolean listenMod = false;
-
 	private int binds(int y) {
 		KbConfig c = KbConfig.get();
 		for (int i = 0; i < c.binds.size(); i++) {
 			final int idx = i;
 			KbConfig.Bind b = c.binds.get(i);
 			int x = colA;
-			boolean lt = listenBind == i && !listenMod, lm = listenBind == i && listenMod;
+			boolean lt = listenTarget == b && !listenMod, lm = listenTarget == b && listenMod;
 			addRenderableWidget(Button.builder(Component.literal(lt ? "Press input..." : triggerName(b)), btn -> {
-				listenBind = idx; listenMod = false; rebuildWidgets();
+				listenTarget = b; listenMod = false; listening = false; rebuildWidgets();
 			}).tooltip(Tooltip.create(Component.literal(
 				"Click, then press a key, a mouse button or scroll. Left click works too: it changes your normal attacks while the modifier is held.")))
 				.bounds(x, y, 100, H).build());
 			x += 103;
 			addRenderableWidget(Button.builder(Component.literal(lm ? "Press key..." : b.mod == -1 ? "+ none" : "+ " + keyName(b.mod)), btn -> {
-				listenBind = idx; listenMod = true; rebuildWidgets();
+				listenTarget = b; listenMod = true; listening = false; rebuildWidgets();
 			}).tooltip(Tooltip.create(Component.literal("Optional second key held together with the input. Click, then press a key. Backspace clears it.")))
 				.bounds(x, y, 80, H).build());
 			x += 83;
@@ -129,64 +146,21 @@ public class SettingsScreen extends Screen {
 				v -> KbTracker.describeAngle((int) Math.round(v)), v -> b.angle = (int) Math.round(v)))
 				.setTooltip(Tooltip.create(Component.literal("The angle this bind sends them. Left is negative, right is positive.")));
 			x += 99;
-			addRenderableWidget(Button.builder(Component.literal("X"), btn -> { c.binds.remove(idx); listenBind = -1; rebuildWidgets(); })
+			addRenderableWidget(Button.builder(Component.literal("X"), btn -> { c.binds.remove(idx); listenTarget = null; rebuildWidgets(); })
 				.tooltip(Tooltip.create(Component.literal("Delete this bind"))).bounds(x, y, 20, H).build());
 			y += GAP;
 		}
 		Button add = Button.builder(Component.literal("Add bind"), btn -> {
 			c.binds.add(new KbConfig.Bind());
 			rebuildWidgets();
-		}).tooltip(Tooltip.create(Component.literal("A bind attacks what you're looking at with a preset angle, whether or not the spoof is on.")))
-			.bounds(colA, y, W * 2 + 6, H).build();
+		}).tooltip(Tooltip.create(Component.literal("A bind swings and attacks what you're looking at with a preset angle, whether or not the spoof is on. It swings even with nobody there.")))
+			.bounds(colA, y, W, H).build();
 		add.active = c.binds.size() < KbConfig.MAX_BINDS;
 		addRenderableWidget(add);
+		addRenderableWidget(new ValueSlider(colB, y, W, H, "Scroll delay", 0, 1500, c.scrollBindDelayMs, 50,
+			v -> String.format("%.2fs", v / 1000.0), v -> c.scrollBindDelayMs = (int) Math.round(v)))
+			.setTooltip(Tooltip.create(Component.literal("Minimum time between hits from scroll binds, so one flick of the wheel only hits once.")));
 		return y + GAP;
-	}
-
-	private static String keyName(int code) {
-		return InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString();
-	}
-
-	private static String triggerName(KbConfig.Bind b) {
-		return switch (b.type) {
-			case KbConfig.TYPE_SCROLL_UP -> "Scroll up";
-			case KbConfig.TYPE_SCROLL_DOWN -> "Scroll down";
-			case KbConfig.TYPE_MOUSE -> InputConstants.Type.MOUSE.getOrCreate(b.code).getDisplayName().getString();
-			default -> keyName(b.code);
-		};
-	}
-
-	/** Gives the next input to the bind that's waiting for one. Returns true if it used it. */
-	private boolean assign(int type, int code) {
-		if (listenBind < 0 || listenBind >= KbConfig.get().binds.size()) return false;
-		KbConfig.Bind b = KbConfig.get().binds.get(listenBind);
-		if (listenMod) {
-			if (type == KbConfig.TYPE_KEY) b.mod = code == GLFW.GLFW_KEY_BACKSPACE ? -1 : code;
-			else return false;
-		} else {
-			b.type = type;
-			b.code = code;
-		}
-		listenBind = -1;
-		rebuildWidgets();
-		return true;
-	}
-
-	@Override
-	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-		if (listenBind >= 0 && tab == Tab.BINDS && !listenMod) {
-			// the click that started listening was already handled; this one is the input
-			if (assign(KbConfig.TYPE_MOUSE, event.button())) return true;
-		}
-		return super.mouseClicked(event, doubleClick);
-	}
-
-	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (listenBind >= 0 && !listenMod && scrollY != 0) {
-			if (assign(scrollY > 0 ? KbConfig.TYPE_SCROLL_UP : KbConfig.TYPE_SCROLL_DOWN, 0)) return true;
-		}
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
 	}
 
 	private int readout(int y) {
@@ -254,10 +228,51 @@ public class SettingsScreen extends Screen {
 		return Component.literal(name + ": " + (on ? "ON" : "OFF"));
 	}
 
+	private static String keyName(int code) {
+		return InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString();
+	}
+
+	private static String triggerName(KbConfig.Input b) {
+		return switch (b.type) {
+			case KbConfig.TYPE_SCROLL_UP -> "Scroll up";
+			case KbConfig.TYPE_SCROLL_DOWN -> "Scroll down";
+			case KbConfig.TYPE_MOUSE -> InputConstants.Type.MOUSE.getOrCreate(b.code).getDisplayName().getString();
+			default -> keyName(b.code);
+		};
+	}
+
+	/** Gives the next input to whatever is waiting for one. Returns true if it used it. */
+	private boolean assign(int type, int code) {
+		if (listenTarget == null) return false;
+		if (listenMod) {
+			if (type != KbConfig.TYPE_KEY) return false;
+			listenTarget.mod = code == GLFW.GLFW_KEY_BACKSPACE ? -1 : code;
+		} else {
+			listenTarget.type = type;
+			listenTarget.code = code;
+		}
+		listenTarget = null;
+		rebuildWidgets();
+		return true;
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (listenTarget != null && !listenMod && assign(KbConfig.TYPE_MOUSE, event.button())) return true;
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (listenTarget != null && !listenMod && scrollY != 0
+			&& assign(scrollY > 0 ? KbConfig.TYPE_SCROLL_UP : KbConfig.TYPE_SCROLL_DOWN, 0)) return true;
+		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	}
+
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (listenBind >= 0) {
-			if (event.key() == GLFW.GLFW_KEY_ESCAPE) { listenBind = -1; rebuildWidgets(); return true; }
+		if (listenTarget != null) {
+			if (event.key() == GLFW.GLFW_KEY_ESCAPE) { listenTarget = null; rebuildWidgets(); return true; }
 			if (assign(KbConfig.TYPE_KEY, event.key())) return true;
 		}
 		if (listening) {

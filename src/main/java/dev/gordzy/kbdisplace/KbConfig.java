@@ -73,15 +73,35 @@ public final class KbConfig {
 	public static final int TYPE_KEY = 0, TYPE_MOUSE = 1, TYPE_SCROLL_UP = 2, TYPE_SCROLL_DOWN = 3;
 	public static final int MAX_BINDS = 6;
 
-	public static class Bind {
-		public int type = TYPE_SCROLL_DOWN;
+	/** An input: a key, mouse button or scroll direction, optionally with a second key held. */
+	public static class Input {
+		public int type = TYPE_SCROLL_UP;
 		/** GLFW key code or mouse button (unused for scroll). */
 		public int code = 0;
 		/** Optional second key that must be held (GLFW key code), -1 = none. */
 		public int mod = -1;
+
+		public Input() {}
+
+		public Input(int type) {
+			this.type = type;
+		}
+	}
+
+	public static class Bind extends Input {
 		/** Signed degrees: negative = left, positive = right. */
 		public int angle = -90;
+
+		public Bind() {
+			super(TYPE_SCROLL_DOWN);
+		}
 	}
+
+	/** How the spoof angle is turned. Default is plain scroll; set e.g. Shift + scroll if scroll is used by a bind. */
+	public Input turnRight = new Input(TYPE_SCROLL_UP);
+	public Input turnLeft = new Input(TYPE_SCROLL_DOWN);
+	/** Minimum time between scroll-bind hits, so one flick of the wheel doesn't hit several times. */
+	public int scrollBindDelayMs = 500;
 
 	public java.util.List<Bind> binds = new java.util.ArrayList<>();
 
@@ -100,6 +120,8 @@ public final class KbConfig {
 		}
 		if (instance.format == null) instance.format = Format.ARROWS;
 		if (instance.binds == null) instance.binds = new java.util.ArrayList<>();
+		if (instance.turnRight == null) instance.turnRight = new Input(TYPE_SCROLL_UP);
+		if (instance.turnLeft == null) instance.turnLeft = new Input(TYPE_SCROLL_DOWN);
 		save();
 	}
 
@@ -121,6 +143,7 @@ public final class KbConfig {
 		iconScale = Math.max(0.25f, Math.min(6f, iconScale));
 		iconX = Math.max(0f, Math.min(1f, iconX));
 		iconY = Math.max(0f, Math.min(1f, iconY));
+		scrollBindDelayMs = Math.max(0, Math.min(3000, scrollBindDelayMs));
 		for (Bind b : binds) b.angle = Math.max(-180, Math.min(180, b.angle));
 		dispX = Math.max(0f, Math.min(1f, dispX));
 		dispY = Math.max(0f, Math.min(1f, dispY));

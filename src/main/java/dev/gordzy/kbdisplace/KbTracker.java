@@ -122,18 +122,13 @@ public final class KbTracker {
 		}
 	}
 
-	/** Scroll handling. Returns true if the scroll was used (so the hotbar must not change). */
-	public static boolean onScroll(double amount) {
+	private static long lastScrollBindMs = 0L;
+	private static final boolean[] ctlDown = new boolean[2];
+
+	/** Moves the spoof angle one step: dir +1 = right, -1 = left. */
+	private static void stepAngle(int dir) {
 		KbConfig cfg = KbConfig.get();
-		Minecraft mc = Minecraft.getInstance();
-		if (!cfg.enabled || amount == 0 || mc.screen != null || mc.player == null) return false;
-		KbConfig.Bind bind = find(amount > 0 ? KbConfig.TYPE_SCROLL_UP : KbConfig.TYPE_SCROLL_DOWN, 0);
-		if (bind != null) {
-			attackWith(bind.angle);
-			return true;
-		}
-		if (!cfg.spoofOn) return false;
-		int next = cfg.spoofAngle + (amount > 0 ? 1 : -1) * cfg.scrollStep; // up = right, down = left
+		int next = cfg.spoofAngle + dir * cfg.scrollStep;
 		if (cfg.lock180) {
 			next = Math.max(-180, Math.min(180, next));
 		} else {
@@ -142,6 +137,32 @@ public final class KbTracker {
 		}
 		cfg.spoofAngle = next;
 		KbConfig.save();
+	}
+
+	/** Scroll handling. Returns true if the scroll was used (so the hotbar must not change). */
+	public static boolean onScroll(double amount) {
+		KbConfig cfg = KbConfig.get();
+		Minecraft mc = Minecraft.getInstance();
+		if (!cfg.enabled || amount == 0 || mc.screen != null || mc.player == null) return false;
+		boolean up = amount > 0;
+		int type = up ? KbConfig.TYPE_SCROLL_UP : KbConfig.TYPE_SCROLL_DOWN;
+
+		KbConfig.Bind bind = find(type, 0);
+		KbConfig.Input ctl = up ? cfg.turnRight : cfg.turnLeft;
+		boolean ctlOk = cfg.spoofOn && ctl.type == type && (ctl.mod == -1 || down(ctl.mod));
+		int bindScore = bind == null ? -1 : bind.mod != -1 ? 1 : 0;
+		int ctlScore = !ctlOk ? -1 : ctl.mod != -1 ? 1 : 0;
+		if (bindScore < 0 && ctlScore < 0) return false;
+
+		if (ctlScore > bindScore) { // the more specific one wins, e.g. Shift + scroll beats plain scroll
+			stepAngle(up ? 1 : -1);
+		} else {
+			long now = System.currentTimeMillis();
+			if (now - lastScrollBindMs >= cfg.scrollBindDelayMs) {
+				lastScrollBindMs = now;
+				attackWith(bind.angle);
+			}
+		}
 		return true;
 	}
 
@@ -187,7 +208,17 @@ public final class KbTracker {
 				oneShotAngle = null;
 			}
 			mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+		} else {
+			// nobody there: still swing, like a normal miss
+			mc.player.resetAttackStrengthTicker();
+			mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
 		}
+	}
+
+	private static boolean inputDown(KbConfig.Input in) {
+		if (in.type == KbConfig.TYPE_KEY) return down(in.code);
+		if (in.type == KbConfig.TYPE_MOUSE) return mouseDown(in.code);
+		return false;
 	}
 
 	/** Key and mouse-button binds, checked every tick. (Scroll binds are handled in onScroll; left click rides on attacks.) */
@@ -204,6 +235,18 @@ public final class KbTracker {
 			boolean modOk = b.mod == -1 || down(b.mod);
 			if (now && !wasDown[i] && modOk && cfg.enabled && mc.screen == null && mc.player != null) attackWith(b.angle);
 			wasDown[i] = now;
+		}
+
+		// keys / mouse buttons that turn the spoof angle (scroll ones are handled in onScroll)
+		KbConfig.Input[] ctls = {cfg.turnRight, cfg.turnLeft};
+		for (int i = 0; i < 2; i++) {
+			KbConfig.Input in = ctls[i];
+			boolean now = inputDown(in);
+			boolean modOk = in.mod == -1 || down(in.mod);
+			if (now && !ctlDown[i] && modOk && cfg.enabled && cfg.spoofOn && mc.screen == null && mc.player != null) {
+				stepAngle(i == 0 ? 1 : -1);
+			}
+			ctlDown[i] = now;
 		}
 	}
 

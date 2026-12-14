@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "kbdisplace",
+  "version": "${version}",
+  "name": "KB Displace",
+  "description": "Shows the angle of your knockback displacement on every hit, and can spoof the rotation your hits are sent with. Client-side.",
+  "authors": ["gordzy"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.gordzy.kbdisplace.KbMod"]
+  },
+  "mixins": ["kbdisplace.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

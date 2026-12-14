@@ -39,8 +39,11 @@ public final class KbConfig {
 	public int spoofAngle = 0;
 	/** Degrees per scroll notch. */
 	public int scrollStep = 15;
-	/** Scrolling changes the angle instead of the hotbar while the spoof is on. */
-	public boolean scrollWhenOn = true;
+	/**
+	 * Off: scrolling past 180 carries on round to the other side (180 -> -165 with a 15 degree step).
+	 * On: the angle stops at 180 each way.
+	 */
+	public boolean lock180 = false;
 
 	// --- angle display (the "last hit" readout) ---
 	public boolean showDisplay = true;
@@ -49,7 +52,6 @@ public final class KbConfig {
 	public String leftColor = "#FF5555";
 	public String rightColor = "#4D8DFF";
 	public String neutralColor = "#FFFFFF";
-	public int decimals = 0;
 	public boolean showLabel = false;
 	public String label = "Angle: ";
 	public boolean shadow = true;
@@ -59,31 +61,6 @@ public final class KbConfig {
 	public float dispScale = 1.0f;
 	/** Seconds before the readout disappears. 0 = keep showing the last hit. */
 	public int hideAfter = 0;
-
-	// --- spoof arrow (rotates with the angle; sits between hotbar and crosshair by default) ---
-	public boolean showIcon = true;
-	public boolean iconWhenOff = false;
-	public float iconX = 0.5f;
-	public float iconY = 0.78f;
-	public float iconScale = 1.0f;
-
-	// --- training bars ---
-	public boolean barsOn = true;
-	/** Bar thickness in GUI pixels. */
-	public int barWidth = 2;
-	/** Bar height as a percentage of the screen, centred. */
-	public int barHeight = 100;
-	/** Only use opponents within this many blocks. */
-	public int barRange = 30;
-	/** How many bars on each side (0..3). */
-	public int leftBarCount = 1;
-	public int rightBarCount = 1;
-	/** Angle each bar is at: it's in the middle of your screen when you look this many degrees away from the opponent. */
-	public int[] leftBarAngle = {35, 90, 135};
-	public int[] rightBarAngle = {35, 90, 135};
-	/** #AARRGGBB (alpha first). */
-	public String[] leftBarColor = {"#A0FF5555", "#A0FF5555", "#A0FF5555"};
-	public String[] rightBarColor = {"#A04D8DFF", "#A04D8DFF", "#A04D8DFF"};
 
 	public static KbConfig get() {
 		return instance;
@@ -99,11 +76,6 @@ public final class KbConfig {
 			System.err.println("[kbdisplace] could not read config, using defaults: " + e);
 		}
 		if (instance.format == null) instance.format = Format.ARROWS;
-		KbConfig d = new KbConfig();
-		if (instance.leftBarAngle == null || instance.leftBarAngle.length != 3) instance.leftBarAngle = d.leftBarAngle;
-		if (instance.rightBarAngle == null || instance.rightBarAngle.length != 3) instance.rightBarAngle = d.rightBarAngle;
-		if (instance.leftBarColor == null || instance.leftBarColor.length != 3) instance.leftBarColor = d.leftBarColor;
-		if (instance.rightBarColor == null || instance.rightBarColor.length != 3) instance.rightBarColor = d.rightBarColor;
 		save();
 	}
 
@@ -120,23 +92,10 @@ public final class KbConfig {
 		spoofAngle = Math.max(-180, Math.min(180, spoofAngle));
 		scrollStep = Math.max(1, Math.min(180, scrollStep));
 		minAngle = Math.max(0, Math.min(180, minAngle));
-		decimals = Math.max(0, Math.min(1, decimals));
 		hideAfter = Math.max(0, Math.min(30, hideAfter));
-		barWidth = Math.max(1, Math.min(12, barWidth));
-		barHeight = Math.max(5, Math.min(100, barHeight));
-		barRange = Math.max(3, Math.min(120, barRange));
-		leftBarCount = Math.max(0, Math.min(3, leftBarCount));
-		rightBarCount = Math.max(0, Math.min(3, rightBarCount));
-		for (int i = 0; i < 3; i++) {
-			leftBarAngle[i] = Math.max(0, Math.min(180, leftBarAngle[i]));
-			rightBarAngle[i] = Math.max(0, Math.min(180, rightBarAngle[i]));
-		}
 		dispScale = Math.max(0.25f, Math.min(6f, dispScale));
-		iconScale = Math.max(0.25f, Math.min(6f, iconScale));
 		dispX = Math.max(0f, Math.min(1f, dispX));
 		dispY = Math.max(0f, Math.min(1f, dispY));
-		iconX = Math.max(0f, Math.min(1f, iconX));
-		iconY = Math.max(0f, Math.min(1f, iconY));
 	}
 
 	public static int parse(String hex, int fallback) {

@@ -102,6 +102,8 @@ public final class KbTracker {
 		if (bigEnough && (!cfg.onlyBonusHits || hasBonus(p))) {
 			lastSigned = signed;
 			lastTimeMs = System.currentTimeMillis();
+		} else {
+			lastSigned = Float.NaN; // not a displacement: the readout goes away
 		}
 	}
 
@@ -116,11 +118,17 @@ public final class KbTracker {
 	/** Scroll handling. Returns true if the scroll was used (so the hotbar must not change). */
 	public static boolean onScroll(double amount) {
 		KbConfig cfg = KbConfig.get();
-		if (!cfg.enabled || !cfg.spoofOn || !cfg.scrollWhenOn || amount == 0) return false;
+		if (!cfg.enabled || !cfg.spoofOn || amount == 0) return false;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.screen != null || mc.player == null) return false;
-		int dir = amount > 0 ? 1 : -1; // up = right, down = left
-		cfg.spoofAngle = Math.max(-180, Math.min(180, cfg.spoofAngle + dir * cfg.scrollStep));
+		int next = cfg.spoofAngle + (amount > 0 ? 1 : -1) * cfg.scrollStep; // up = right, down = left
+		if (cfg.lock180) {
+			next = Math.max(-180, Math.min(180, next));
+		} else {
+			while (next > 180) next -= 360; // carry on round to the other side
+			while (next < -180) next += 360;
+		}
+		cfg.spoofAngle = next;
 		KbConfig.save();
 		return true;
 	}

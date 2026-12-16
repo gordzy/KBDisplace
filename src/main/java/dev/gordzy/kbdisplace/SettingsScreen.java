@@ -12,7 +12,13 @@ import java.util.function.Consumer;
 
 /** /kbd opens this. Everything saves when you close it. */
 public class SettingsScreen extends Screen {
+	private enum Tab { READOUT("Readout"), DUMMY("Practice dummy");
+		final String label;
+		Tab(String l) { label = l; }
+	}
+
 	private static final int W = 150, H = 20, GAP = 22;
+	private static Tab tab = Tab.READOUT;
 	private int colA, colB, top;
 	private final List<int[]> swatches = new ArrayList<>(); // x, y, rgb
 
@@ -34,8 +40,17 @@ public class SettingsScreen extends Screen {
 		top = Math.max(4, (height - 220) / 2);
 		swatches.clear();
 
-		int y = top;
-		y = readout(y);
+		int tx = colA;
+		for (Tab t : Tab.values()) {
+			Button b = Button.builder(Component.literal(t.label), x -> { tab = t; rebuildWidgets(); })
+				.bounds(tx, top, W, H).build();
+			b.active = t != tab;
+			addRenderableWidget(b);
+			tx += W + 6;
+		}
+
+		int y = top + GAP + 6;
+		y = tab == Tab.READOUT ? readout(y) : dummy(y);
 
 		KbConfig c = KbConfig.get();
 		int by = Math.max(height - 26, y + 10);
@@ -47,6 +62,48 @@ public class SettingsScreen extends Screen {
 	}
 
 	// ---------------------------------------------------------------- tabs
+
+	private int dummy(int y) {
+		KbConfig c = KbConfig.get();
+		addRenderableWidget(Button.builder(Component.literal(NpcManager.exists() ? "Respawn dummy" : "Spawn dummy"), b -> {
+			NpcManager.spawn();
+			onClose();
+		}).tooltip(Tooltip.create(Component.literal("A fake player that only you can see. It spawns in front of you and runs away. Hits on it never reach the server.")))
+			.bounds(colA, y, W, H).build());
+		Button remove = Button.builder(Component.literal("Remove dummy"), b -> { NpcManager.remove(); rebuildWidgets(); })
+			.bounds(colB, y, W, H).build();
+		remove.active = NpcManager.exists();
+		addRenderableWidget(remove);
+		y += GAP;
+
+		addRenderableWidget(new ValueSlider(colA, y, W * 2 + 6, H, "Runs", -180, 180, c.npcAngle, 1, v -> {
+			int a = (int) Math.round(v);
+			return a == 0 ? "straight away from you" : Math.abs(a) == 180 ? "towards you"
+				: Math.abs(a) + "° to your " + (a > 0 ? "right" : "left");
+		}, v -> c.npcAngle = (int) Math.round(v)))
+			.setTooltip(Tooltip.create(Component.literal("Which way it runs, measured from straight away from you. It keeps this angle as you move around.")));
+		y += GAP;
+
+		addRenderableWidget(new ValueSlider(colA, y, W * 2 + 6, H, "Speed", 0, 12, c.npcSpeed, 0.1,
+			v -> String.format("%.1f blocks/s", v), v -> c.npcSpeed = (float) v))
+			.setTooltip(Tooltip.create(Component.literal("4.3 is walking, 5.6 is sprinting.")));
+		y += GAP;
+
+		addRenderableWidget(Button.builder(Component.literal("Jumps: " + c.npcJump.label), b -> {
+			var v = KbConfig.JumpMode.values();
+			c.npcJump = v[(c.npcJump.ordinal() + 1) % v.length];
+			rebuildWidgets();
+		}).tooltip(Tooltip.create(Component.literal("Never.  Over blocks: only to get over what's in its way.  Always: hops the whole time.  Every few ticks: on a timer.")))
+			.bounds(colA, y, W, H).build());
+		ValueSlider every = new ValueSlider(colB, y, W, H, "Every", 2, 100, c.npcJumpInterval, 1,
+			v -> (int) Math.round(v) + " ticks", v -> c.npcJumpInterval = (int) Math.round(v));
+		every.active = c.npcJump == KbConfig.JumpMode.INTERVAL;
+		addRenderableWidget(every);
+		y += GAP;
+
+		toggle(colA, y, "Your skin", c.npcSkinYours, v -> c.npcSkinYours = v, "Wear your skin instead of the default one.");
+		return y + GAP;
+	}
 
 	private int readout(int y) {
 		KbConfig c = KbConfig.get();

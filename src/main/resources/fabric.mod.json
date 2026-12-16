@@ -3,7 +3,7 @@
   "id": "kbdisplace",
   "version": "${version}",
   "name": "Popper's KB Displace Indicator",
-  "description": "Shows the angle of your knockback displacement on every hit. Display only: no spoofing, no binds. Client-side.",
+  "description": "Shows the angle of your knockback displacement on every hit. Includes a client-side practice dummy to hit. Display only: no spoofing, no binds.",
   "authors": ["Popper"],
   "license": "All-Rights-Reserved",
   "environment": "client",

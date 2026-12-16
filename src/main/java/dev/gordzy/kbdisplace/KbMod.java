@@ -1,6 +1,12 @@
 package dev.gordzy.kbdisplace;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.Command;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.glfw.GLFW;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -12,10 +18,19 @@ public class KbMod implements ClientModInitializer {
 		KbConfig.load();
 		KbTracker.init();
 		KbHud.init();
+		NpcManager.init();
+
+		KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("kbdisplace", "main"));
+		KeyMapping npcKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kbdisplace.npc",
+			InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			while (npcKey.consumeClick()) NpcManager.toggle();
+		});
 
 		// /kbd or /kbdisplace   settings menu
 		// /kbd hud       move the number
 		// /kbd toggle    mod on/off
+		// /kbd npc [spawn|remove]   practice dummy
 		// /kbd clear     wipe the readout
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
 			dispatcher.register(root("kbd"));
@@ -37,6 +52,10 @@ public class KbMod implements ClientModInitializer {
 					ctx.getSource().sendFeedback(Component.literal("Popper's KB Displace Indicator " + (c.enabled ? "enabled" : "disabled")));
 					return Command.SINGLE_SUCCESS;
 				}))
+				.then(ClientCommandManager.literal("npc")
+					.executes(ctx -> { NpcManager.toggle(); return Command.SINGLE_SUCCESS; })
+					.then(ClientCommandManager.literal("spawn").executes(ctx -> { NpcManager.spawn(); return Command.SINGLE_SUCCESS; }))
+					.then(ClientCommandManager.literal("remove").executes(ctx -> { NpcManager.remove(); return Command.SINGLE_SUCCESS; })))
 				.then(ClientCommandManager.literal("clear").executes(ctx -> {
 					KbTracker.clear();
 					return Command.SINGLE_SUCCESS;

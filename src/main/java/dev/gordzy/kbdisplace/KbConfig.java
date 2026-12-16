@@ -32,6 +32,27 @@ public final class KbConfig {
 	/** A hit only counts as a displacement above this many degrees. 0 = everything counts. */
 	public int minAngle = 35;
 
+	// --- practice dummy ---
+	public enum JumpMode {
+		NEVER("Never"), OVER_BLOCKS("Over blocks"), ALWAYS("Always"), INTERVAL("Every few ticks");
+
+		public final String label;
+
+		JumpMode(String label) {
+			this.label = label;
+		}
+	}
+
+	/** Direction it runs, relative to the line from you to it. 0 = straight away, positive = your right, 180 = towards you. */
+	public int npcAngle = 0;
+	/** Blocks per second. 4.3 = walking, 5.6 = sprinting. */
+	public float npcSpeed = 5.6f;
+	public JumpMode npcJump = JumpMode.OVER_BLOCKS;
+	/** Ticks between jumps in INTERVAL mode. */
+	public int npcJumpInterval = 20;
+	/** Wear your own skin instead of the default one. */
+	public boolean npcSkinYours = false;
+
 	// --- angle display (the "last hit" readout) ---
 	public boolean showDisplay = true;
 	public Format format = Format.ARROWS;
@@ -63,6 +84,7 @@ public final class KbConfig {
 			System.err.println("[kbdisplace] could not read config, using defaults: " + e);
 		}
 		if (instance.format == null) instance.format = Format.ARROWS;
+		if (instance.npcJump == null) instance.npcJump = JumpMode.OVER_BLOCKS;
 		save();
 	}
 
@@ -78,6 +100,9 @@ public final class KbConfig {
 	public void clamp() {
 		minAngle = Math.max(0, Math.min(180, minAngle));
 		hideAfter = Math.max(0, Math.min(30, hideAfter));
+		npcAngle = Math.max(-180, Math.min(180, npcAngle));
+		npcSpeed = Math.max(0f, Math.min(15f, npcSpeed));
+		npcJumpInterval = Math.max(2, Math.min(100, npcJumpInterval));
 		dispScale = Math.max(0.25f, Math.min(6f, dispScale));
 		dispX = Math.max(0f, Math.min(1f, dispX));
 		dispY = Math.max(0f, Math.min(1f, dispY));

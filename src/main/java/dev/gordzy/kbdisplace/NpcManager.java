@@ -1,7 +1,6 @@
 package dev.gordzy.kbdisplace;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionResult;
@@ -14,15 +13,7 @@ public final class NpcManager {
 	private NpcManager() {}
 
 	public static void init() {
-		// A hit on the dummy is handled here and never sent: the server has no such entity.
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-			if (entity instanceof FakeNpc dummy) {
-				dummy.hit(player);
-				player.resetAttackStrengthTicker();
-				return InteractionResult.SUCCESS;
-			}
-			return InteractionResult.PASS;
-		});
+		// Hits on the dummy are intercepted in MultiPlayerGameModeMixin and never sent.
 		UseEntityCallback.EVENT.register((player, world, hand, entity, hit) ->
 			entity instanceof FakeNpc ? InteractionResult.FAIL : InteractionResult.PASS);
 

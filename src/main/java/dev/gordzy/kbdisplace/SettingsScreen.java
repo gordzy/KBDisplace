@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 
 /** /kbd opens this. Four tabs: Spoof, Readout, Arrow, Binds. Everything saves when you close it. */
 public class SettingsScreen extends Screen {
-	private enum Tab { SPOOF("Spoof"), READOUT("Readout"), ARROW("Arrow"), BINDS("Binds");
+	private enum Tab { SPOOF("Spoof"), READOUT("Readout"), ARROW("Arrow"), BINDS("Binds"), DUMMY("Dummy");
 		final String label;
 		Tab(String l) { label = l; }
 	}
@@ -40,13 +40,13 @@ public class SettingsScreen extends Screen {
 		top = Math.max(4, (height - 220) / 2);
 		swatches.clear();
 
-		int tx = width / 2 - 153;
+		int tx = width / 2 - 157;
 		for (Tab t : Tab.values()) {
 			Button b = Button.builder(Component.literal(t.label), x -> { tab = t; listening = false; listenTarget = null; rebuildWidgets(); })
-				.bounds(tx, top, 74, H).build();
+				.bounds(tx, top, 60, H).build();
 			b.active = t != tab;
 			addRenderableWidget(b);
-			tx += 77;
+			tx += 63;
 		}
 
 		int y = top + GAP + 6;
@@ -55,6 +55,7 @@ public class SettingsScreen extends Screen {
 			case READOUT -> y = readout(y);
 			case ARROW -> y = arrow(y);
 			case BINDS -> y = binds(y);
+			case DUMMY -> y = dummy(y);
 		}
 
 		KbConfig c = KbConfig.get();
@@ -160,6 +161,48 @@ public class SettingsScreen extends Screen {
 		addRenderableWidget(new ValueSlider(colB, y, W, H, "Scroll delay", 0, 1500, c.scrollBindDelayMs, 50,
 			v -> String.format("%.2fs", v / 1000.0), v -> c.scrollBindDelayMs = (int) Math.round(v)))
 			.setTooltip(Tooltip.create(Component.literal("Minimum time between hits from scroll binds, so one flick of the wheel only hits once.")));
+		return y + GAP;
+	}
+
+	private int dummy(int y) {
+		KbConfig c = KbConfig.get();
+		addRenderableWidget(Button.builder(Component.literal(NpcManager.exists() ? "Respawn dummy" : "Spawn dummy"), b -> {
+			NpcManager.spawn();
+			onClose();
+		}).tooltip(Tooltip.create(Component.literal("A fake player that only you can see. It spawns in front of you and runs away. Hits on it never reach the server.")))
+			.bounds(colA, y, W, H).build());
+		Button remove = Button.builder(Component.literal("Remove dummy"), b -> { NpcManager.remove(); rebuildWidgets(); })
+			.bounds(colB, y, W, H).build();
+		remove.active = NpcManager.exists();
+		addRenderableWidget(remove);
+		y += GAP;
+
+		addRenderableWidget(new ValueSlider(colA, y, W * 2 + 6, H, "Runs", -180, 180, c.npcAngle, 1, v -> {
+			int a = (int) Math.round(v);
+			return a == 0 ? "straight away from you" : Math.abs(a) == 180 ? "towards you"
+				: Math.abs(a) + "° to your " + (a > 0 ? "right" : "left");
+		}, v -> c.npcAngle = (int) Math.round(v)))
+			.setTooltip(Tooltip.create(Component.literal("Which way it runs, measured from straight away from you. It keeps this angle as you move around.")));
+		y += GAP;
+
+		addRenderableWidget(new ValueSlider(colA, y, W * 2 + 6, H, "Speed", 0, 12, c.npcSpeed, 0.1,
+			v -> String.format("%.1f blocks/s", v), v -> c.npcSpeed = (float) v))
+			.setTooltip(Tooltip.create(Component.literal("4.3 is walking, 5.6 is sprinting.")));
+		y += GAP;
+
+		addRenderableWidget(Button.builder(Component.literal("Jumps: " + c.npcJump.label), b -> {
+			var v = KbConfig.JumpMode.values();
+			c.npcJump = v[(c.npcJump.ordinal() + 1) % v.length];
+			rebuildWidgets();
+		}).tooltip(Tooltip.create(Component.literal("Never.  Over blocks: only to get over what's in its way.  Always: hops the whole time.  Every few ticks: on a timer.")))
+			.bounds(colA, y, W, H).build());
+		ValueSlider every = new ValueSlider(colB, y, W, H, "Every", 2, 100, c.npcJumpInterval, 1,
+			v -> (int) Math.round(v) + " ticks", v -> c.npcJumpInterval = (int) Math.round(v));
+		every.active = c.npcJump == KbConfig.JumpMode.INTERVAL;
+		addRenderableWidget(every);
+		y += GAP;
+
+		toggle(colA, y, "Your skin", c.npcSkinYours, v -> c.npcSkinYours = v, "Wear your skin instead of the default one.");
 		return y + GAP;
 	}
 

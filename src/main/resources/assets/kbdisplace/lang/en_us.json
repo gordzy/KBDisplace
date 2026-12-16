@@ -1,4 +1,5 @@
 {
   "key.category.kbdisplace.main": "KB Displace",
-  "key.kbdisplace.spoof": "Toggle rotation spoof"
+  "key.kbdisplace.spoof": "Toggle rotation spoof",
+  "key.kbdisplace.npc": "Spawn / remove practice dummy"
 }

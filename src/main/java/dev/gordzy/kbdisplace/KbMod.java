@@ -21,12 +21,17 @@ public class KbMod implements ClientModInitializer {
 		KbConfig.load();
 		KbTracker.init();
 		KbHud.init();
+		NpcManager.init();
 
 		KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("kbdisplace", "main"));
 		spoofKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kbdisplace.spoof",
 			InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, cat));
 
+		KeyMapping npcKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kbdisplace.npc",
+			InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			while (npcKey.consumeClick()) NpcManager.toggle();
 			while (spoofKey.consumeClick()) {
 				KbConfig c = KbConfig.get();
 				c.spoofOn = !c.spoofOn;
@@ -64,6 +69,10 @@ public class KbMod implements ClientModInitializer {
 							ctx.getSource().sendFeedback(Component.literal("Spoof angle: " + KbTracker.describeAngle(c.spoofAngle)));
 							return Command.SINGLE_SUCCESS;
 						})))
+				.then(ClientCommandManager.literal("npc")
+					.executes(ctx -> { NpcManager.toggle(); return Command.SINGLE_SUCCESS; })
+					.then(ClientCommandManager.literal("spawn").executes(ctx -> { NpcManager.spawn(); return Command.SINGLE_SUCCESS; }))
+					.then(ClientCommandManager.literal("remove").executes(ctx -> { NpcManager.remove(); return Command.SINGLE_SUCCESS; })))
 				.then(ClientCommandManager.literal("clear").executes(ctx -> {
 					KbTracker.clear();
 					return Command.SINGLE_SUCCESS;

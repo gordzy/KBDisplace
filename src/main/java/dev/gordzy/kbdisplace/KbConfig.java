@@ -25,6 +25,27 @@ public final class KbConfig {
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("kbdisplace.json");
 	private static KbConfig instance = new KbConfig();
 
+	// --- practice dummy ---
+	public enum JumpMode {
+		NEVER("Never"), OVER_BLOCKS("Over blocks"), ALWAYS("Always"), INTERVAL("Every few ticks");
+
+		public final String label;
+
+		JumpMode(String label) {
+			this.label = label;
+		}
+	}
+
+	/** Direction it runs, relative to the line from you to it. 0 = straight away, positive = your right, 180 = towards you. */
+	public int npcAngle = 0;
+	/** Blocks per second. 4.3 = walking, 5.6 = sprinting. */
+	public float npcSpeed = 5.6f;
+	public JumpMode npcJump = JumpMode.OVER_BLOCKS;
+	/** Ticks between jumps in INTERVAL mode. */
+	public int npcJumpInterval = 20;
+	/** Wear your own skin instead of the default one. */
+	public boolean npcSkinYours = false;
+
 	// --- general ---
 	public boolean enabled = true;
 	/** Readout only: only count hits that carry bonus knockback (sprint hit or Knockback enchant). The spoof ignores this. */
@@ -119,6 +140,7 @@ public final class KbConfig {
 			System.err.println("[kbdisplace] could not read config, using defaults: " + e);
 		}
 		if (instance.format == null) instance.format = Format.ARROWS;
+		if (instance.npcJump == null) instance.npcJump = JumpMode.OVER_BLOCKS;
 		if (instance.binds == null) instance.binds = new java.util.ArrayList<>();
 		if (instance.turnRight == null) instance.turnRight = new Input(TYPE_SCROLL_UP);
 		if (instance.turnLeft == null) instance.turnLeft = new Input(TYPE_SCROLL_DOWN);
@@ -139,6 +161,9 @@ public final class KbConfig {
 		scrollStep = Math.max(1, Math.min(180, scrollStep));
 		minAngle = Math.max(0, Math.min(180, minAngle));
 		hideAfter = Math.max(0, Math.min(30, hideAfter));
+		npcAngle = Math.max(-180, Math.min(180, npcAngle));
+		npcSpeed = Math.max(0f, Math.min(15f, npcSpeed));
+		npcJumpInterval = Math.max(2, Math.min(100, npcJumpInterval));
 		dispScale = Math.max(0.25f, Math.min(6f, dispScale));
 		iconScale = Math.max(0.25f, Math.min(6f, iconScale));
 		iconX = Math.max(0f, Math.min(1f, iconX));

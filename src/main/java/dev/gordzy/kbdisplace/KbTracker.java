@@ -64,15 +64,28 @@ public final class KbTracker {
 		lastSigned = Float.NaN;
 	}
 
-	private static boolean hasBonus(Player p) {
-		if (p.isSprinting() && p.getAttackStrengthScale(0.5f) > 0.9f) return true;
+	private static float dummyYaw = 0f;
+
+	/** The yaw a hit on the practice dummy uses for its bonus knockback (your spoofed yaw if you're spoofing). */
+	public static float knockbackYaw() {
+		return dummyYaw;
+	}
+
+	/** Extra knockback levels a hit would carry: 1 for a sprint hit, plus the Knockback enchant level. */
+	public static int knockbackBonus(Player p) {
+		int bonus = p.isSprinting() && p.getAttackStrengthScale(0.5f) > 0.9f ? 1 : 0;
 		try {
 			var reg = p.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
 			var kb = reg.getOrThrow(Enchantments.KNOCKBACK);
-			return EnchantmentHelper.getItemEnchantmentLevel(kb, p.getMainHandItem()) > 0;
+			bonus += EnchantmentHelper.getItemEnchantmentLevel(kb, p.getMainHandItem());
 		} catch (Throwable t) {
-			return false;
+			// no enchant info: just the sprint part
 		}
+		return bonus;
+	}
+
+	private static boolean hasBonus(Player p) {
+		return knockbackBonus(p) > 0;
 	}
 
 	private static void send(float yaw, Player p) {
@@ -97,10 +110,15 @@ public final class KbTracker {
 		Integer forced = oneShotAngle != null ? oneShotAngle : attackBindAngle();
 		if (forced != null || cfg.spoofOn) { // spoofs every hit, bonus or not
 			int angle = forced != null ? forced : cfg.spoofAngle;
-			send(targetYaw + angle, p);
-			spoofedThisHit = true;
+			boolean dummy = target instanceof FakeNpc; // the dummy isn't on the server: nothing to send
+			if (!dummy) {
+				send(targetYaw + angle, p);
+				spoofedThisHit = true;
+			}
+			dummyYaw = targetYaw + angle;
 			signed = angle;
 		} else {
+			dummyYaw = sentYaw;
 			signed = Mth.wrapDegrees(sentYaw - targetYaw);
 		}
 
